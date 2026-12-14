@@ -1,15 +1,23 @@
-streamlit
-pandas
-openpyxl
-scikit-learn
-torch
-transformers
-matplotlib
-seaborn
-joblib
-numpy
-sentencepiece
-protobuf
-scipy
-reportlab
-tqdm
+# Runtime dependencies.
+#
+# Pinned with compatible-release ranges so an unpinned major bump cannot silently
+# break training: the audit found transformers 5.x installed where `torch_dtype=`
+# only survived as a compatibility shim.
+#
+# Torch: for a CPU-only machine (and to avoid a ~2 GB CUDA wheel in CI) install it first from
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+streamlit>=1.40,<1.50
+pandas>=2.2,<3
+openpyxl>=3.1,<4
+scikit-learn>=1.5,<2
+torch>=2.2,<3
+transformers>=4.40,<6
+matplotlib>=3.8,<4
+seaborn>=0.13,<1
+joblib>=1.4,<2
+numpy>=1.26,<3
+sentencepiece>=0.2,<1
+protobuf>=4.25,<7
+scipy>=1.11,<2
+reportlab>=4.0,<6
+tqdm>=4.66,<5

@@ -1,0 +1,59 @@
+name: Weekly quality and evaluation
+
+# Replaces the old `daily-activity.yml`, which committed a timestamp to main every
+# day using a personal identity and proved nothing (its "integrity check" was two
+# os.path.exists calls). This job runs the test suite plus the shortcut-resistance
+# benchmark against the committed model, and uploads the results — it never pushes.
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'   # Mondays, 03:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install CPU-only torch first
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
+
+      - name: Test
+        run: pytest
+
+      - name: Cache MuRIL weights
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: muril-base-cased
+
+      - name: Shortcut-resistance benchmark (first 150 held-out rows)
+        run: python scripts/robustness_eval.py --limit 150
+
+      - name: Upload evaluation artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: evaluation-${{ github.run_number }}
+          path: |
+            artifacts/metrics.json
+            artifacts/robustness.json
+            artifacts/leaderboard.md
+            artifacts/*.png
+          if-no-files-found: warn

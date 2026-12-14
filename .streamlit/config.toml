@@ -1,7 +1,7 @@
 [server]
 headless = true
-port = 8501
-enableCORS = false
+# Untrusted Excel uploads go through openpyxl; cap the size instead of accepting any file.
+maxUploadSize = 25
 
 [theme]
 base = "light"

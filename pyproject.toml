@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bhavaspandana"
+version = "2.0.0"
+description = "Hybrid MuRIL + TF-IDF Kannada emotion detection with a shortcut-resistance benchmark"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "BhavaSpandana contributors" }]
+keywords = ["kannada", "nlp", "emotion-detection", "muril", "low-resource"]
+
+dependencies = [
+    "streamlit>=1.40,<1.50",
+    "pandas>=2.2,<3",
+    "openpyxl>=3.1,<4",
+    "scikit-learn>=1.5,<2",
+    "torch>=2.2,<3",
+    "transformers>=4.40,<6",
+    "matplotlib>=3.8,<4",
+    "seaborn>=0.13,<1",
+    "joblib>=1.4,<2",
+    "numpy>=1.26,<3",
+    "sentencepiece>=0.2,<1",
+    "protobuf>=4.25,<7",
+    "scipy>=1.11,<2",
+    "reportlab>=4.0,<6",
+    "tqdm>=4.66,<5",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8,<9",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+bhava-predict = "predict:main"
+
+[tool.setuptools]
+py-modules = ["predict", "train", "generate_report"]
+
+[tool.setuptools.packages.find]
+include = ["agents*", "app*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+exclude = [".venv", "artifacts", "models"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+ignore = [
+    "E501",  # long lines are handled by the formatter, not the linter
+    "B008",  # argparse defaults are fine
+    "B905",  # zip() lengths are validated at runtime where it matters
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = [
+    "ignore::DeprecationWarning:streamlit.*",
+]

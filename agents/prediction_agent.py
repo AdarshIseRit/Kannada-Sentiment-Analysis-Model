@@ -1,219 +1,344 @@
+"""
+Inference.
+
+Audited problems fixed here:
+
+* **Empty / non-Kannada input no longer produces a confident emotion.** Rows
+  whose cleaned text has no Kannada are returned with ``sentiment=None`` and a
+  ``status`` explaining why (``empty``, ``no_kannada_text``, ``too_short``).
+  Previously ``""``, ``"hello this is english"`` and ``"I am very happy today"``
+  all returned ``disgust`` at 21.2%.
+* **Class order is aligned explicitly.** Both heads' ``classes_`` are mapped onto
+  the label encoder's order before blending; a missing class cannot silently
+  shift every label.
+* **No hardcoded hyper-parameters.** The blend weight, temperature,
+  ``max_length``, pooling and MuRIL checkpoint come from
+  ``models/metadata.json``; the old ``0.35/0.65`` and ``max_length=64`` literals
+  are gone.
+* **Calibrated, abstaining output.** The blend is temperature-scaled and marked
+  ``uncertain`` when the top probability or the margin is too small.
+* **Word-level explanations** (occlusion) are available for the UI.
+"""
+
+from __future__ import annotations
+
+import json
 import os
-import re
-from typing import Dict, List
+from typing import Any, Dict, List, Optional, Sequence
 
 import joblib
 import numpy as np
 import torch
-from transformers import AutoModel, AutoTokenizer
+
+from agents import text_utils
+from agents.evaluation_agent import align_probabilities, apply_temperature
+from agents.logging_utils import log
+
+DEFAULT_METADATA: Dict[str, Any] = {
+    "muril_model": "google/muril-base-cased",
+    "max_length": 128,
+    "pooling": "mean",
+    "tfidf_weight": 0.5,
+    "temperature": 1.0,
+    "abstain_threshold": 0.45,
+    "abstain_margin": 0.10,
+}
+
+REQUIRED_FILES = (
+    "model_tfidf.pkl",
+    "model_muril.pkl",
+    "tfidf_vectorizer.pkl",
+    "label_encoder.pkl",
+)
 
 
 class PredictionAgent:
-    """
-    Agent responsible for loading trained models and performing
-    sentiment prediction on new Kannada text inputs.
-    """
+    """Loads the saved bundle and predicts emotions for Kannada text."""
 
-    _KANNADA_CLEAN_PATTERN = re.compile(r"[^\u0C80-\u0CFF\u0CE6-\u0CEF .,!?]+")
+    def __init__(self, model_dir: str = "models", device: Optional[str] = None) -> None:
+        self.model_dir = model_dir
 
-    def __init__(self, model_dir: str = "models") -> None:
-        """
-        Initialize the PredictionAgent by loading all required artifacts.
-
-        Args:
-            model_dir: Directory containing the saved models and encoders.
-        """
-        self.model_dir: str = model_dir
-
-        model_tfidf_path = os.path.join(self.model_dir, "model_tfidf.pkl")
-        model_muril_path = os.path.join(self.model_dir, "model_muril.pkl")
-        vectorizer_path = os.path.join(self.model_dir, "tfidf_vectorizer.pkl")
-        label_encoder_path = os.path.join(self.model_dir, "label_encoder.pkl")
-
-        missing_files = [
-            path
-            for path in [model_tfidf_path, model_muril_path, vectorizer_path, label_encoder_path]
-            if not os.path.exists(path)
-        ]
-        if missing_files:
-            missing_str = ", ".join(missing_files)
+        missing = [name for name in REQUIRED_FILES if not os.path.exists(os.path.join(model_dir, name))]
+        if missing:
             raise FileNotFoundError(
-                f"[PredictionAgent] Required model files not found in '{self.model_dir}': {missing_str}"
+                f"[PredictionAgent] Missing model artifacts in '{model_dir}': {', '.join(missing)}. "
+                "Run `python train.py` first."
             )
 
-        print(f"[PredictionAgent] Loading models from: {self.model_dir}")
-        self.model_tfidf = joblib.load(model_tfidf_path)
-        self.model_muril = joblib.load(model_muril_path)
-        self.tfidf_vectorizer = joblib.load(vectorizer_path)
-        self.label_encoder = joblib.load(label_encoder_path)
+        log.info(f"[PredictionAgent] Loading models from: {model_dir}")
+        self.model_tfidf = joblib.load(os.path.join(model_dir, "model_tfidf.pkl"))
+        self.model_muril = joblib.load(os.path.join(model_dir, "model_muril.pkl"))
+        self.tfidf_vectorizer = joblib.load(os.path.join(model_dir, "tfidf_vectorizer.pkl"))
+        self.label_encoder = joblib.load(os.path.join(model_dir, "label_encoder.pkl"))
 
-        if torch.cuda.is_available():
+        self.metadata = self._load_metadata()
+        self.classes: List[str] = [str(c) for c in self.label_encoder.classes_]
+        self.tfidf_weight = float(self.metadata.get("tfidf_weight", 0.5))
+        self.temperature = float(self.metadata.get("temperature", 1.0))
+        self.max_length = int(self.metadata.get("max_length", 128))
+        self.pooling = str(self.metadata.get("pooling", "mean"))
+        self.muril_model_name = str(self.metadata.get("muril_model", DEFAULT_METADATA["muril_model"]))
+        self.abstain_threshold = float(self.metadata.get("abstain_threshold", 0.45))
+        self.abstain_margin = float(self.metadata.get("abstain_margin", 0.10))
+
+        declared = self.metadata.get("classes")
+        if declared and list(declared) != self.classes:
+            log.info(
+                "[PredictionAgent][WARNING] metadata.json class order differs from "
+                f"label_encoder.classes_ ({declared} vs {self.classes}); using the encoder."
+            )
+
+        if device is not None:
+            self.device = torch.device(device)
+        elif torch.cuda.is_available():
             self.device = torch.device("cuda")
         elif hasattr(torch.backends, "mps") and torch.backends.mps.is_available():
             self.device = torch.device("mps")
         else:
             self.device = torch.device("cpu")
-        print(f"[PredictionAgent] Using device: {self.device}")
 
+        self.tokenizer = None
+        self.model = None
+        log.info(
+            f"[PredictionAgent] Ready: MurIL={self.muril_model_name}, "
+            f"max_length={self.max_length}, weight={self.tfidf_weight}, T={self.temperature}"
+        )
 
-        print("[PredictionAgent] Loading MuRIL tokenizer and model")
-        self.tokenizer = AutoTokenizer.from_pretrained("google/muril-base-cased")
-        self.model = AutoModel.from_pretrained("google/muril-base-cased", dtype=torch.float32)
+    # -------------------------------------------------------------- metadata
+    def _load_metadata(self) -> Dict[str, Any]:
+        path = os.path.join(self.model_dir, "metadata.json")
+        if not os.path.exists(path):
+            log.info(
+                "[PredictionAgent][WARNING] models/metadata.json is missing; "
+                "falling back to defaults. Retrain to regenerate the bundle."
+            )
+            return dict(DEFAULT_METADATA)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                data = json.load(handle)
+            merged = dict(DEFAULT_METADATA)
+            merged.update({k: v for k, v in data.items() if v is not None})
+            return merged
+        except Exception as exc:  # pragma: no cover - corrupt metadata
+            log.info(f"[PredictionAgent][WARNING] Could not read metadata.json ({exc}); using defaults.")
+            return dict(DEFAULT_METADATA)
+
+    # ---------------------------------------------------------------- model
+    @property
+    def muril_loaded(self) -> bool:
+        return self.model is not None
+
+    def load_muril(self) -> None:
+        """Load the encoder on demand (TF-IDF-only questions never need it)."""
+        if self.model is not None:
+            return
+        from transformers import AutoModel, AutoTokenizer
+
+        log.info(f"[PredictionAgent] Loading MuRIL: {self.muril_model_name}")
+        self.tokenizer = AutoTokenizer.from_pretrained(self.muril_model_name)
+        self.model = AutoModel.from_pretrained(self.muril_model_name)
         self.model.to(self.device)
         self.model.eval()
 
-        print("[PredictionAgent] Models loaded successfully")
+    # ------------------------------------------------------------- features
+    def clean(self, text: object) -> str:
+        """Shared cleaner: NFC + Kannada check (see ``agents.text_utils``)."""
+        return text_utils.clean(text)
 
-    @staticmethod
-    def clean(text: str) -> str:
-        """
-        Clean a single text string by keeping only Kannada characters and spaces.
+    def _embed(self, texts: List[str], batch_size: int = 16) -> np.ndarray:
+        self.load_muril()
+        assert self.model is not None and self.tokenizer is not None
 
-        The allowed Unicode range is U+0C80–U+0CFF.
-
-        Args:
-            text: Input text to be cleaned.
-
-        Returns:
-            Cleaned text containing only Kannada characters and spaces.
-        """
-        if not isinstance(text, str):
-            text = "" if text is None else str(text)
-
-        cleaned = PredictionAgent._KANNADA_CLEAN_PATTERN.sub(" ", text)
-        cleaned = re.sub(r"\s+", " ", cleaned).strip()
-        if len(cleaned) < 3:
-            return ""
-        return cleaned
-
-    def _extract_muril_embeddings(
-        self,
-        texts: List[str],
-        batch_size: int = 16,
-        max_length: int = 64,
-    ) -> np.ndarray:
-        """
-        Extract MuRIL [CLS] embeddings for a list of texts.
-
-        Args:
-            texts: List of input texts.
-            batch_size: Number of texts per batch.
-            max_length: Maximum token length.
-
-        Returns:
-            A NumPy array of shape (num_texts, hidden_size) containing embeddings.
-        """
         if not texts:
-            hidden_size = int(self.model.config.hidden_size)
-            return np.zeros((0, hidden_size), dtype=np.float32)
+            return np.zeros((0, int(self.model.config.hidden_size)), dtype=np.float32)
 
-        embeddings: List[np.ndarray] = []
-        num_batches = (len(texts) + batch_size - 1) // batch_size
-
-        for batch_idx in range(num_batches):
-            start = batch_idx * batch_size
-            end = min(start + batch_size, len(texts))
-            batch_texts = texts[start:end]
-
-            if (batch_idx + 1) % 10 == 0 or batch_idx == 0:
-                print(
-                    f"[PredictionAgent] MuRIL embeddings batch {batch_idx + 1}/{num_batches} "
-                    f"(texts {start}-{end - 1})"
-                )
-
-            inputs = self.tokenizer(
-                batch_texts,
+        chunks: List[np.ndarray] = []
+        for start in range(0, len(texts), batch_size):
+            batch = texts[start : start + batch_size]
+            encoded = self.tokenizer(
+                batch,
                 padding=True,
                 truncation=True,
-                max_length=max_length,
+                max_length=self.max_length,
                 return_tensors="pt",
             )
-            inputs = {k: v.to(self.device) for k, v in inputs.items()}
+            encoded = {k: v.to(self.device) for k, v in encoded.items()}
+            with torch.inference_mode():
+                hidden = self.model(**encoded).last_hidden_state
 
-            with torch.no_grad():
-                outputs = self.model(**inputs)
+            if self.pooling == "cls":
+                pooled = hidden[:, 0, :]
+            else:
+                mask = encoded["attention_mask"].unsqueeze(-1).float()
+                pooled = (hidden * mask).sum(dim=1) / mask.sum(dim=1).clamp(min=1e-9)
+            pooled = torch.nn.functional.normalize(pooled, dim=-1)
+            chunks.append(pooled.detach().cpu().numpy().astype(np.float32))
+            del encoded, hidden, pooled
 
-            cls_embeddings = outputs.last_hidden_state[:, 0, :].cpu().numpy()
-            embeddings.append(cls_embeddings.astype(np.float32))
+        return np.vstack(chunks)
 
-            del inputs, outputs
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
+    def _predict_proba(self, cleaned_texts: List[str]) -> np.ndarray:
+        """Calibrated ensemble probabilities for already-validated texts."""
+        if not cleaned_texts:
+            return np.zeros((0, len(self.classes)), dtype=np.float64)
 
-        return np.vstack(embeddings)
+        target = np.arange(len(self.classes))
+        proba_tfidf = align_probabilities(
+            self.model_tfidf.predict_proba(self.tfidf_vectorizer.transform(cleaned_texts)),
+            self.model_tfidf.classes_,
+            target,
+        )
+        proba_muril = align_probabilities(
+            self.model_muril.predict_proba(self._embed(cleaned_texts)),
+            self.model_muril.classes_,
+            target,
+        )
+        blended = self.tfidf_weight * proba_tfidf + (1.0 - self.tfidf_weight) * proba_muril
+        return apply_temperature(blended, self.temperature)
 
-    def predict_texts(self, texts: List[str]) -> List[Dict[str, object]]:
+    # ------------------------------------------------------------- inference
+    def predict_texts(self, texts: Sequence[object]) -> List[Dict[str, Any]]:
         """
-        Predict sentiments for a list of input texts using a soft-voting ensemble.
+        Predict one label per input.
 
-        Args:
-            texts: List of raw input texts.
-
-        Returns:
-            List of dictionaries, each containing:
-                - 'text': Original text.
-                - 'cleaned': Cleaned text.
-                - 'sentiment': Predicted sentiment label.
-                - 'confidence': Confidence percentage (0–100).
+        Each result has ``text``, ``cleaned``, ``sentiment`` (``None`` when
+        unreadable), ``confidence`` (0–100), ``probabilities`` (0–100 per label),
+        ``status`` and ``is_uncertain``.
         """
+        texts = list(texts)
         if not texts:
             return []
 
-        print(f"[PredictionAgent] Predicting sentiments for {len(texts)} texts")
-
-        cleaned_texts: List[str] = [self.clean(t) for t in texts]
-
-        print("[PredictionAgent] Transforming texts with TF-IDF vectorizer")
-        tfidf_features = self.tfidf_vectorizer.transform(cleaned_texts)
-
-        print("[PredictionAgent] Extracting MuRIL embeddings for prediction")
-        muril_embeddings = self._extract_muril_embeddings(cleaned_texts, batch_size=16, max_length=64)
-
-        print("[PredictionAgent] Computing probabilities from both models")
-        proba_tfidf = self.model_tfidf.predict_proba(tfidf_features)
-        proba_muril = self.model_muril.predict_proba(muril_embeddings)
-
-        avg_proba = (0.35 * proba_tfidf) + (0.65 * proba_muril)
-        pred_indices = np.argmax(avg_proba, axis=1)
-        pred_labels = self.label_encoder.inverse_transform(pred_indices)
-        class_names = list(self.label_encoder.classes_)
-
-        results: List[Dict[str, object]] = []
-        for original, cleaned, label, probs in zip(texts, cleaned_texts, pred_labels, avg_proba):
-            confidence = float(np.max(probs) * 100.0)
-            prob_dict = {cls_name: float(p * 100.0) for cls_name, p in zip(class_names, probs)}
+        cleaned = [self.clean(t) for t in texts]
+        reasons = [text_utils.reject_reason(t) for t in texts]
+        results: List[Dict[str, Any]] = []
+        for original, cleaned_text, reason in zip(texts, cleaned, reasons):
             results.append(
                 {
                     "text": original,
-                    "cleaned": cleaned,
-                    "sentiment": str(label),
-                    "confidence": confidence,
-                    "probabilities": prob_dict,
+                    "cleaned": cleaned_text,
+                    "sentiment": None,
+                    "confidence": 0.0,
+                    "probabilities": {},
+                    "status": "ok" if cleaned_text else reason,
+                    "is_uncertain": False,
                 }
             )
 
-        print("[PredictionAgent] Prediction complete")
+        valid_positions = [i for i, c in enumerate(cleaned) if c]
+        if not valid_positions:
+            log.info("[PredictionAgent] No readable Kannada text in the input; nothing to predict.")
+            return results
+
+        proba = self._predict_proba([cleaned[i] for i in valid_positions])
+
+        for row, position in enumerate(valid_positions):
+            p = proba[row]
+            order = np.argsort(p)[::-1]
+            top, second = int(order[0]), int(order[1]) if len(order) > 1 else int(order[0])
+            margin = float(p[top] - p[second])
+            uncertain = p[top] < self.abstain_threshold or margin < self.abstain_margin
+
+            results[position].update(
+                {
+                    "sentiment": self.classes[top],
+                    "confidence": round(float(p[top] * 100.0), 2),
+                    "probabilities": {
+                        label: round(float(value * 100.0), 2)
+                        for label, value in zip(self.classes, p)
+                    },
+                    "status": "uncertain" if uncertain else "ok",
+                    "is_uncertain": bool(uncertain),
+                }
+            )
+
         return results
 
-    def save_to_excel(self, results: List[Dict[str, object]], path: str = "artifacts/predictions.xlsx") -> None:
+    # ---------------------------------------------------------- explanations
+    def explain_text(self, text: object, max_words: int = 32, top_k: int = 8) -> Dict[str, Any]:
         """
-        Save prediction results to an Excel file.
+        Occlusion-based word attributions for a single input.
 
-        Args:
-            results: List of prediction result dictionaries.
-            path: Output Excel file path.
+        Each word is replaced by a neutral Kannada letter and the input is
+        re-scored; the drop in the predicted class probability is that word's
+        contribution. Positive values support the prediction, negative values
+        contradict it. Slow by construction (one batched re-score per input) but
+        it is exact, model-agnostic and trivial to defend in a viva.
         """
+        cleaned = self.clean(text)
+        if not cleaned:
+            return {"text": text, "cleaned": "", "words": [], "sentiment": None, "confidence": 0.0}
+
+        base = self.predict_texts([cleaned])[0]
+        if base["sentiment"] is None:
+            return {"text": text, "cleaned": cleaned, "words": [], **base}
+
+        predicted_index = self.classes.index(base["sentiment"])
+        words = text_utils.word_tokens(cleaned)
+        if len(words) > max_words:
+            # Keep the head and tail; that is where emotion cues usually sit.
+            words = words[: max_words // 2] + words[-max_words // 2 :]
+
+        variants = [" ".join(w if j != i else text_utils.MASK_TOKEN for j, w in enumerate(words)) for i in range(len(words))]
+        if not variants:
+            return {"text": text, "cleaned": cleaned, "words": [], **base}
+
+        base_proba = base["confidence"] / 100.0
+        variant_proba = self._predict_proba(variants)[:, predicted_index]
+
+        contributions = []
+        for word, value in zip(words, variant_proba):
+            delta = float(base_proba - float(value))
+            contributions.append(
+                {
+                    "word": word,
+                    "delta": round(delta, 4),
+                    "supports": bool(delta > 0),
+                }
+            )
+        # Keep the original word order for display; rank only the top-k summary.
+        ordered = list(contributions)
+        ranked = sorted(contributions, key=lambda item: abs(item["delta"]), reverse=True)
+
+        return {
+            "text": text,
+            "cleaned": cleaned,
+            "sentiment": base["sentiment"],
+            "confidence": base["confidence"],
+            "status": base["status"],
+            "is_uncertain": base["is_uncertain"],
+            "words": ranked[:top_k],
+            "all_words": ordered,
+        }
+
+    # --------------------------------------------------------------- export
+    def save_to_excel(self, results: List[Dict[str, Any]], path: str = "artifacts/predictions.xlsx") -> None:
+        """Write results to Excel, one flat row per input (no dict columns)."""
         import pandas as pd
 
         if not results:
-            print("[PredictionAgent] No results to save to Excel.")
+            log.info("[PredictionAgent] No results to save.")
             return
-
         directory = os.path.dirname(path)
         if directory:
             os.makedirs(directory, exist_ok=True)
+        pd.DataFrame(self.to_rows(results)).to_excel(path, index=False)
+        log.info(f"[PredictionAgent] Predictions saved to: {path}")
 
-        df = pd.DataFrame(results)
-        df.to_excel(path, index=False)
-        print(f"[PredictionAgent] Predictions saved to: {path}")
-
+    @staticmethod
+    def to_rows(results: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        """Flatten results for tabular export (one column per class probability)."""
+        classes = sorted({label for result in results for label in (result.get("probabilities") or {})})
+        rows = []
+        for result in results:
+            row = {
+                "text": result.get("text"),
+                "cleaned": result.get("cleaned"),
+                "sentiment": result.get("sentiment"),
+                "confidence": result.get("confidence"),
+                "status": result.get("status"),
+            }
+            for label in classes:
+                row[f"p_{label}"] = (result.get("probabilities") or {}).get(label)
+            rows.append(row)
+        return rows

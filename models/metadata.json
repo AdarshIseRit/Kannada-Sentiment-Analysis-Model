@@ -1,0 +1,75 @@
+{
+  "schema_version": 2,
+  "created_at": "2026-11-21T15:50:05+00:00",
+  "git_sha": "51fe9c5",
+  "python": "3.11.9",
+  "classes": [
+    "anger",
+    "disgust",
+    "fear",
+    "happy",
+    "neutral",
+    "sad"
+  ],
+  "training": {
+    "C": 10.0,
+    "C_tfidf": 10.0,
+    "C_muril": 1000.0,
+    "class_weight": null,
+    "solver": "lbfgs",
+    "random_state": 42
+  },
+  "muril_model": "google/muril-base-cased",
+  "max_length": 128,
+  "pooling": "mean",
+  "tfidf": {
+    "analyzer": "char_wb",
+    "ngram_range": [
+      2,
+      4
+    ],
+    "sublinear_tf": true,
+    "min_df": 2,
+    "max_features": 20000
+  },
+  "tfidf_weight": 0.65,
+  "temperature": 0.55,
+  "abstain_threshold": 0.45,
+  "abstain_margin": 0.1,
+  "dataset": {
+    "path": "dataset.xlsx",
+    "rows_raw": 2439,
+    "rows_after_null_drop": 2436,
+    "rows_missing_values": 3,
+    "rows_rejected_text": 0,
+    "rejection_reasons": {},
+    "duplicates_removed": 19,
+    "rows_used": 2417,
+    "class_counts": {
+      "sad": 423,
+      "fear": 421,
+      "happy": 406,
+      "disgust": 390,
+      "anger": 389,
+      "neutral": 388
+    },
+    "dropped_labels": {},
+    "dataset_hash": "056eb4eb704b3b86",
+    "mean_chars": 306.1,
+    "median_chars": 298,
+    "mean_words": 37.9,
+    "code_mixed_rows": 51
+  },
+  "split": {
+    "train": 1691,
+    "val": 242,
+    "test": 484,
+    "test_size": 0.2,
+    "val_size": 0.1,
+    "random_state": 42
+  },
+  "metrics": {
+    "accuracy": 0.9649,
+    "macro_f1": 0.9647
+  }
+}

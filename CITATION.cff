@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "BhavaSpandana: Kannada Emotion Detection with a Hybrid MuRIL + TF-IDF Ensemble"
+abstract: >-
+  A six-class Kannada emotion classifier combining a frozen MuRIL encoder with
+  character-level TF-IDF, trained with a stratified train/validation/test split,
+  tuned and temperature-calibrated on validation, and shipped with a
+  shortcut-resistance benchmark that quantifies how much accuracy depends on the
+  emotion noun being present in the text.
+version: "2.0.0"
+date-released: 2026-11-21
+license: MIT
+type: software
+keywords:
+  - kannada
+  - emotion detection
+  - nlp
+  - muril
+  - low-resource languages
+authors:
+  - name: "BhavaSpandana contributors"
+references:
+  - type: software
+    title: "MuRIL: Multilingual Representations for Indian Languages"
+    authors:
+      - name: "Google Research"
+    url: "https://huggingface.co/google/muril-base-cased"

@@ -21,3 +21,18 @@ ENV/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Tooling caches
+.pytest_cache/
+.ruff_cache/
+.build/
+
+# Generated during training / evaluation
+artifacts/cache/
+artifacts/*.log
+artifacts/predictions.xlsx
+artifacts/train.log
+
+# Local academic report drafts (generated from personal Front Page templates)
+artifacts/BhavaSpandana_Project_Report.html
+artifacts/*.docx

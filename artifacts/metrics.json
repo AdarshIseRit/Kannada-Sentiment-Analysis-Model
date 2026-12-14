@@ -1,0 +1,422 @@
+{
+  "schema_version": 2,
+  "generated_at": "2026-11-21T15:50:04+00:00",
+  "git_sha": "51fe9c5",
+  "models": {
+    "tfidf": {
+      "accuracy": 0.9628,
+      "macro_f1": 0.9628,
+      "weighted_f1": 0.9629,
+      "accuracy_ci95": [
+        0.9442,
+        0.9793
+      ],
+      "n": 484
+    },
+    "muril": {
+      "accuracy": 0.9525,
+      "macro_f1": 0.9524,
+      "weighted_f1": 0.9524,
+      "accuracy_ci95": [
+        0.9318,
+        0.9711
+      ],
+      "n": 484
+    },
+    "ensemble": {
+      "accuracy": 0.9649,
+      "macro_f1": 0.9647,
+      "weighted_f1": 0.9649,
+      "accuracy_ci95": [
+        0.9463,
+        0.9814
+      ],
+      "n": 484
+    },
+    "keyword": {
+      "accuracy": 0.7397,
+      "macro_f1": 0.7447,
+      "accuracy_ci95": [
+        0.6942,
+        0.7789
+      ],
+      "n": 484,
+      "weighted_f1": 0.7464
+    }
+  },
+  "per_class": [
+    {
+      "label": "anger",
+      "precision": 0.9625,
+      "recall": 0.9872,
+      "f1": 0.9747,
+      "support": 78
+    },
+    {
+      "label": "disgust",
+      "precision": 0.9359,
+      "recall": 0.9359,
+      "f1": 0.9359,
+      "support": 78
+    },
+    {
+      "label": "fear",
+      "precision": 0.9759,
+      "recall": 0.9643,
+      "f1": 0.9701,
+      "support": 84
+    },
+    {
+      "label": "happy",
+      "precision": 0.9873,
+      "recall": 0.963,
+      "f1": 0.975,
+      "support": 81
+    },
+    {
+      "label": "neutral",
+      "precision": 0.962,
+      "recall": 0.9744,
+      "f1": 0.9682,
+      "support": 78
+    },
+    {
+      "label": "sad",
+      "precision": 0.9647,
+      "recall": 0.9647,
+      "f1": 0.9647,
+      "support": 85
+    }
+  ],
+  "calibration": {
+    "temperature": 0.55,
+    "ece_before": 0.1053,
+    "ece_after": 0.0158
+  },
+  "significance": {
+    "mcnemar_tfidf_vs_ensemble": {
+      "n_a_only_correct": 2,
+      "n_b_only_correct": 3,
+      "n_discordant": 5,
+      "p_value": 1.0,
+      "significant_at_0_05": false
+    }
+  },
+  "dataset": {
+    "path": "dataset.xlsx",
+    "rows_raw": 2439,
+    "rows_after_null_drop": 2436,
+    "rows_missing_values": 3,
+    "rows_rejected_text": 0,
+    "rejection_reasons": {},
+    "duplicates_removed": 19,
+    "rows_used": 2417,
+    "class_counts": {
+      "sad": 423,
+      "fear": 421,
+      "happy": 406,
+      "disgust": 390,
+      "anger": 389,
+      "neutral": 388
+    },
+    "dropped_labels": {},
+    "dataset_hash": "056eb4eb704b3b86",
+    "mean_chars": 306.1,
+    "median_chars": 298,
+    "mean_words": 37.9,
+    "code_mixed_rows": 51
+  },
+  "split": {
+    "train": 1691,
+    "val": 242,
+    "test": 484,
+    "test_size": 0.2,
+    "val_size": 0.1,
+    "random_state": 42
+  },
+  "config": {
+    "muril_model": "google/muril-base-cased",
+    "max_length": 128,
+    "pooling": "mean",
+    "tfidf": {
+      "analyzer": "char_wb",
+      "ngram_range": [
+        2,
+        4
+      ],
+      "sublinear_tf": true,
+      "min_df": 2,
+      "max_features": 20000
+    },
+    "tfidf_weight": 0.65,
+    "temperature": 0.55,
+    "logreg_C": 10.0,
+    "logreg_C_tfidf": 10.0,
+    "logreg_C_muril": 1000.0,
+    "weight_source": "out_of_fold_train",
+    "class_weight": null,
+    "random_state": 42
+  },
+  "ensemble_weight_curve": [
+    {
+      "tfidf_weight": 0.0,
+      "accuracy": 0.9486,
+      "macro_f1": 0.9484
+    },
+    {
+      "tfidf_weight": 0.05,
+      "accuracy": 0.9515,
+      "macro_f1": 0.9514
+    },
+    {
+      "tfidf_weight": 0.1,
+      "accuracy": 0.9533,
+      "macro_f1": 0.9533
+    },
+    {
+      "tfidf_weight": 0.15,
+      "accuracy": 0.9556,
+      "macro_f1": 0.9557
+    },
+    {
+      "tfidf_weight": 0.2,
+      "accuracy": 0.9592,
+      "macro_f1": 0.9592
+    },
+    {
+      "tfidf_weight": 0.25,
+      "accuracy": 0.961,
+      "macro_f1": 0.961
+    },
+    {
+      "tfidf_weight": 0.3,
+      "accuracy": 0.9639,
+      "macro_f1": 0.964
+    },
+    {
+      "tfidf_weight": 0.35,
+      "accuracy": 0.9663,
+      "macro_f1": 0.9663
+    },
+    {
+      "tfidf_weight": 0.4,
+      "accuracy": 0.9698,
+      "macro_f1": 0.9699
+    },
+    {
+      "tfidf_weight": 0.45,
+      "accuracy": 0.971,
+      "macro_f1": 0.971
+    },
+    {
+      "tfidf_weight": 0.5,
+      "accuracy": 0.9722,
+      "macro_f1": 0.9722
+    },
+    {
+      "tfidf_weight": 0.55,
+      "accuracy": 0.9722,
+      "macro_f1": 0.9723
+    },
+    {
+      "tfidf_weight": 0.6,
+      "accuracy": 0.974,
+      "macro_f1": 0.974
+    },
+    {
+      "tfidf_weight": 0.65,
+      "accuracy": 0.9758,
+      "macro_f1": 0.9758
+    },
+    {
+      "tfidf_weight": 0.7,
+      "accuracy": 0.9752,
+      "macro_f1": 0.9751
+    },
+    {
+      "tfidf_weight": 0.75,
+      "accuracy": 0.9734,
+      "macro_f1": 0.9734
+    },
+    {
+      "tfidf_weight": 0.8,
+      "accuracy": 0.9734,
+      "macro_f1": 0.9734
+    },
+    {
+      "tfidf_weight": 0.85,
+      "accuracy": 0.9728,
+      "macro_f1": 0.9728
+    },
+    {
+      "tfidf_weight": 0.9,
+      "accuracy": 0.9728,
+      "macro_f1": 0.9728
+    },
+    {
+      "tfidf_weight": 0.95,
+      "accuracy": 0.971,
+      "macro_f1": 0.971
+    },
+    {
+      "tfidf_weight": 1.0,
+      "accuracy": 0.9698,
+      "macro_f1": 0.9697
+    }
+  ],
+  "pooling_selection": [
+    {
+      "pooling": "mean",
+      "val_accuracy": 0.8884
+    },
+    {
+      "pooling": "cls",
+      "val_accuracy": 0.7769
+    }
+  ],
+  "regularisation_selection": {
+    "tfidf": {
+      "selected": 10.0,
+      "by_C": {
+        "0.1": {
+          "cv_accuracy": 0.9456,
+          "cv_std": 0.003
+        },
+        "1.0": {
+          "cv_accuracy": 0.9657,
+          "cv_std": 0.0071
+        },
+        "10.0": {
+          "cv_accuracy": 0.9698,
+          "cv_std": 0.0054
+        },
+        "100.0": {
+          "cv_accuracy": 0.9698,
+          "cv_std": 0.0063
+        },
+        "300.0": {
+          "cv_accuracy": 0.9675,
+          "cv_std": 0.0049
+        },
+        "1000.0": {
+          "cv_accuracy": 0.9698,
+          "cv_std": 0.0051
+        },
+        "3000.0": {
+          "cv_accuracy": 0.9663,
+          "cv_std": 0.0076
+        }
+      }
+    },
+    "muril": {
+      "selected": 1000.0,
+      "by_C": {
+        "0.1": {
+          "cv_accuracy": 0.3182,
+          "cv_std": 0.0087
+        },
+        "1.0": {
+          "cv_accuracy": 0.7002,
+          "cv_std": 0.0116
+        },
+        "10.0": {
+          "cv_accuracy": 0.8953,
+          "cv_std": 0.0141
+        },
+        "100.0": {
+          "cv_accuracy": 0.9355,
+          "cv_std": 0.0087
+        },
+        "300.0": {
+          "cv_accuracy": 0.9403,
+          "cv_std": 0.0069
+        },
+        "1000.0": {
+          "cv_accuracy": 0.9486,
+          "cv_std": 0.0068
+        },
+        "3000.0": {
+          "cv_accuracy": 0.9444,
+          "cv_std": 0.0047
+        }
+      }
+    }
+  },
+  "cross_validation": {
+    "n_splits": 5,
+    "tfidf": {
+      "mean": 0.9698,
+      "std": 0.0054,
+      "folds": [
+        0.9646,
+        0.9704,
+        0.9645,
+        0.9704,
+        0.9793
+      ]
+    },
+    "muril": {
+      "mean": 0.9486,
+      "std": 0.0068,
+      "folds": [
+        0.9381,
+        0.9467,
+        0.9527,
+        0.9467,
+        0.9586
+      ]
+    }
+  },
+  "robustness": {
+    "generated_at": "2026-11-21T15:58:05+00:00",
+    "git_sha": "51fe9c5",
+    "n": 484,
+    "conditions": [
+      {
+        "condition": "original",
+        "description": "unmodified held-out text",
+        "n": 484,
+        "accuracy": 0.9649,
+        "macro_f1": 0.9647,
+        "accuracy_ci95": [
+          0.9463,
+          0.9814
+        ],
+        "unreadable": 0
+      },
+      {
+        "condition": "label_words_masked",
+        "description": "emotion nouns replaced by ಕ",
+        "n": 484,
+        "accuracy": 0.907,
+        "macro_f1": 0.9049,
+        "accuracy_ci95": [
+          0.8802,
+          0.9298
+        ],
+        "unreadable": 0
+      },
+      {
+        "condition": "keyword_swapped",
+        "description": "emotion nouns replaced by a different class",
+        "n": 484,
+        "accuracy": 0.9401,
+        "macro_f1": 0.9397,
+        "accuracy_ci95": [
+          0.9194,
+          0.9608
+        ],
+        "unreadable": 0
+      }
+    ],
+    "keyword_baseline": {
+      "accuracy": 0.7397,
+      "macro_f1": 0.7447
+    },
+    "negation": {
+      "n": 376,
+      "flip_rate": 0.0
+    },
+    "shortcut_delta": 0.0579
+  }
+}

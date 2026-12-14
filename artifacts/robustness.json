@@ -1,0 +1,52 @@
+{
+  "generated_at": "2026-11-21T15:58:05+00:00",
+  "git_sha": "51fe9c5",
+  "n": 484,
+  "conditions": [
+    {
+      "condition": "original",
+      "description": "unmodified held-out text",
+      "n": 484,
+      "accuracy": 0.9649,
+      "macro_f1": 0.9647,
+      "accuracy_ci95": [
+        0.9463,
+        0.9814
+      ],
+      "unreadable": 0
+    },
+    {
+      "condition": "label_words_masked",
+      "description": "emotion nouns replaced by ಕ",
+      "n": 484,
+      "accuracy": 0.907,
+      "macro_f1": 0.9049,
+      "accuracy_ci95": [
+        0.8802,
+        0.9298
+      ],
+      "unreadable": 0
+    },
+    {
+      "condition": "keyword_swapped",
+      "description": "emotion nouns replaced by a different class",
+      "n": 484,
+      "accuracy": 0.9401,
+      "macro_f1": 0.9397,
+      "accuracy_ci95": [
+        0.9194,
+        0.9608
+      ],
+      "unreadable": 0
+    }
+  ],
+  "keyword_baseline": {
+    "accuracy": 0.7397,
+    "macro_f1": 0.7447
+  },
+  "negation": {
+    "n": 376,
+    "flip_rate": 0.0
+  },
+  "shortcut_delta": 0.0579
+}
