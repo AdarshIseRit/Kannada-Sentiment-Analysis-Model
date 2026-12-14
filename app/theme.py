@@ -166,6 +166,7 @@ CUSTOM_CSS = """
 .panel {
     border-radius: 20px; padding: 20px 22px; min-height: 100%;
     border: 1px solid var(--line); background: rgba(255, 255, 255, 0.75);
+    box-sizing: border-box; max-width: 100%;
 }
 .panel-title { font-size: 0.85rem; color: var(--muted); margin: 0 0 12px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -182,6 +183,7 @@ CUSTOM_CSS = """
     background: color-mix(in srgb, var(--c) 9%, white);
     border: 1px solid color-mix(in srgb, var(--c) 28%, white);
     box-shadow: 0 18px 44px -28px color-mix(in srgb, var(--c) 70%, black);
+    box-sizing: border-box; max-width: 100%; overflow: hidden;
 }
 .result-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.85rem; color: var(--muted); }
 .result-top b { color: var(--c); font-size: 0.95rem; }
@@ -191,14 +193,14 @@ CUSTOM_CSS = """
 .meter { height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--c) 15%, white); overflow: hidden; }
 .meter span { display: block; height: 100%; border-radius: 99px; background: var(--c); }
 .breakdown { margin: 16px 0 12px; display: grid; gap: 7px; }
-.row { display: grid; grid-template-columns: 70px 1fr 42px; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.row { display: grid; grid-template-columns: 70px minmax(0, 1fr) 42px; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
 .row .bar { height: 6px; border-radius: 99px; background: rgba(0, 0, 0, 0.06); overflow: hidden; }
 .row .bar span { display: block; height: 100%; border-radius: 99px; background: var(--c); }
 .row .pct { text-align: right; font-variant-numeric: tabular-nums; }
-.result-read { font-size: 0.82rem; color: var(--muted); word-break: break-word; border-top: 1px solid color-mix(in srgb, var(--c) 20%, white); padding-top: 10px; }
+.result-read { font-size: 0.82rem; color: var(--muted); overflow-wrap: anywhere; word-break: break-word; border-top: 1px solid color-mix(in srgb, var(--c) 20%, white); padding-top: 10px; }
 .result-read .kn { color: var(--ink); }
 .uncertain-note { font-size: 0.82rem; color: #92400E; background: #FFFBEB; border: 1px solid #FDE68A;
-                  border-radius: 10px; padding: 8px 10px; margin-top: 10px; }
+                  border-radius: 10px; padding: 8px 10px; margin-top: 10px; overflow-wrap: anywhere; }
 
 /* ---------- explanations + sentence arc ---------- */
 .detail-card {
@@ -208,21 +210,26 @@ CUSTOM_CSS = """
     border-radius: 20px;
     padding: 20px 22px;
     box-shadow: 0 18px 44px -26px rgba(0, 0, 0, 0.16);
-    height: 100%;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow: hidden;
 }
-.detail-card .why { margin-top: 0; }
+.detail-card .why { margin-top: 0; min-width: 0; }
 .detail-title { font-size: 1.05rem; font-weight: 600; color: var(--ink); margin: 0 0 4px; }
 .detail-sub { font-size: 0.84rem; color: var(--muted); line-height: 1.45; margin: 0 0 12px; }
-.why { margin-top: 12px; font-size: 0.85rem; color: var(--muted); }
-.why mark { background: color-mix(in srgb, var(--c) 18%, white); color: var(--ink); border-radius: 4px; padding: 1px 4px; }
-.why-tokens { display: flex; flex-wrap: wrap; gap: 5px 6px; line-height: 1.85; color: var(--ink); }
-.why-tok { display: inline-block; padding: 1px 5px; border-radius: 5px; background: rgba(0, 0, 0, 0.03); }
-.arc { margin-top: 4px; display: grid; gap: 10px; }
-.arc-row { display: grid; grid-template-columns: 1fr 96px; gap: 12px; align-items: center; font-size: 0.82rem; }
-.arc-bar { height: 7px; border-radius: 99px; background: rgba(0, 0, 0, 0.06); overflow: hidden; margin-top: 4px; }
+.why { margin-top: 12px; font-size: 0.85rem; color: var(--muted); min-width: 0; }
+.why mark { background: color-mix(in srgb, var(--c) 18%, white); color: var(--ink); border-radius: 4px; padding: 1px 4px; max-width: 100%; overflow-wrap: anywhere; }
+.why-tokens { display: flex; flex-wrap: wrap; gap: 5px 6px; line-height: 1.85; color: var(--ink); max-width: 100%; }
+.why-tok { display: inline-block; padding: 1px 5px; border-radius: 5px; background: rgba(0, 0, 0, 0.03); max-width: 100%; overflow-wrap: anywhere; }
+.arc { margin-top: 4px; display: grid; gap: 10px; min-width: 0; width: 100%; }
+.arc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; font-size: 0.82rem; min-width: 0; width: 100%; }
+.arc-row > div { min-width: 0; }
+.arc-bar { height: 7px; border-radius: 99px; background: rgba(0, 0, 0, 0.06); overflow: hidden; margin-top: 4px; width: 100%; }
 .arc-bar span { display: block; height: 100%; border-radius: 99px; background: var(--c); }
-.arc-label { text-align: right; color: var(--c); font-weight: 600; font-variant-numeric: tabular-nums; }
-.arc-text { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arc-label { text-align: right; color: var(--c); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arc-text { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 
 /* ---------- lower sections ---------- */
 .section { scroll-margin-top: 80px; padding-top: 80px; }
